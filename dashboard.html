@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documents lens</title>
+<style>
+:root{color-scheme:light dark;--page:#fafaf9;--text-primary:#1a1a1a;--text-secondary:#666;--text-muted:#878787;--text-accent:#1f6fc5;--text-danger:#b42318;--text-warning:#8a5a00;--bg-neutral:rgba(0,0,0,.05);--bg-accent:rgba(37,125,224,.12);--bg-danger:rgba(226,75,74,.13);--bg-warning:rgba(242,166,0,.2);--bg-tint-orange:rgba(244,114,48,.13);--text-tint-orange:#993C1D;--bg-tint-violet:rgba(106,76,226,.12);--text-tint-violet:#3C3489;--border:rgba(11,11,11,.1);--border-strong:rgba(11,11,11,.2);--fill-ghost-hover:rgba(0,0,0,.05);--fill-ghost-selected:rgba(0,0,0,.1);--radius:8px;--font-sans:system-ui,-apple-system,"Segoe UI",sans-serif;--font-mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-accent:#6aa9f0;--text-danger:#f09595;--text-warning:#fac775;--bg-neutral:rgba(255,255,255,.07);--text-tint-orange:#F0997B;--text-tint-violet:#AFA9EC;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.25);--fill-ghost-hover:rgba(255,255,255,.075);--fill-ghost-selected:rgba(255,255,255,.15)}}
+body{margin:0;background:var(--page);color:var(--text-primary);font-family:var(--font-sans);line-height:1.5}
+main{max-width:1100px;margin:0 auto;padding:24px}
+h1{font-size:20px;font-weight:500;margin:0 0 12px}
+button,select{font:inherit;font-size:13px;color:var(--text-primary);background:transparent;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:6px 12px;cursor:pointer}
+select{background:var(--page)}
+button:hover{background:var(--fill-ghost-hover)}
+input[type=search],textarea{font:inherit;font-size:13px;color:var(--text-primary);background:transparent;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:7px 10px;box-sizing:border-box}
+.dl{font-size:13px;color:var(--text-primary)}
+.dl .tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:0.5px solid var(--border);margin:12px 0 14px}
+.dl .tab{border:none;background:transparent;padding:8px 10px;border-radius:0;color:var(--text-secondary);border-bottom:2px solid transparent;font-size:13px}
+.dl .tab.on{color:var(--text-primary);border-bottom-color:var(--text-primary)}
+.dl table{width:100%;border-collapse:collapse;table-layout:fixed}
+.dl th{font-weight:500;text-align:left;color:var(--text-secondary);font-size:12px;padding:6px;border-bottom:0.5px solid var(--border)}
+.dl td{padding:6px;border-bottom:0.5px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.dl .num{text-align:right;font-variant-numeric:tabular-nums}
+.dl .b{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;margin-right:4px}
+.dl .bgit{background:var(--bg-tint-orange);color:var(--text-tint-orange)}
+.dl .bobs{background:var(--bg-tint-violet);color:var(--text-tint-violet)}
+.dl .bvs{background:var(--bg-accent);color:var(--text-accent)}
+.dl .s-high{background:var(--bg-danger);color:var(--text-danger)}.dl .s-med{background:var(--bg-warning);color:var(--text-warning)}.dl .s-low{background:var(--bg-neutral);color:var(--text-secondary)}.dl .s-info{background:var(--bg-accent);color:var(--text-accent)}
+.dl .go{color:var(--text-accent);cursor:pointer}
+.dl .card{background:var(--bg-neutral);border-radius:var(--radius);padding:12px}
+.dl h3{font-size:15px;font-weight:500;margin:1.25rem 0 6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Documents lens</h1>
+<div class="dl" id="dl">
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+<button id="pick">Load JSON</button>
+<button id="sample">Sample data</button>
+<input type="file" id="file" accept=".json,application/json" style="display:none">
+<input id="q" type="search" placeholder="Filter by path or name" style="flex:1;min-width:180px">
+</div>
+<div id="src" style="font-size:12px;color:var(--text-secondary);margin-top:8px"></div>
+<div id="err" style="font-size:13px;color:var(--text-danger)"></div>
+<details style="margin-top:6px"><summary style="font-size:12px;color:var(--text-secondary);cursor:pointer">Paste JSON instead</summary>
+<textarea id="paste" rows="4" style="width:100%;margin-top:6px;font-family:var(--font-mono);font-size:12px"></textarea>
+<button id="pasteGo" style="margin-top:6px">Load pasted JSON</button></details>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</div>
+</main>
+<script src="docscan.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const MB=1048576,GB=1073741824,DAY=86400;
+const CATS={"Documents":"pdf doc docx odt rtf pages txt tex epub","Notes":"md markdown canvas org","Presentations":"ppt pptx key odp","Spreadsheets and data":"xls xlsx numbers csv tsv json yaml yml xml toml parquet sqlite db","Code":"py js mjs ts tsx jsx go rs java c h cpp cs rb php sh zsh bash ps1 swift kt lua sql html css scss vue j2 tf ipynb","Config":"ini conf cfg plist lock env code-workspace","Images":"png jpg jpeg gif svg webp heic tif tiff bmp ico psd ai sketch fig drawio excalidraw","Video":"mp4 mov mkv avi webm m4v","Audio":"mp3 wav m4a aac flac ogg aiff","Archives":"zip gz tgz tar 7z rar bz2 xz","Installers and disk images":"dmg pkg iso exe msi app ova ovf vmdk qcow2 sparsebundle","Keys and certificates":"pem crt cer csr der p12 pfx jks keystore kdbx ppk ovpn gpg asc .env .netrc .npmrc .pgpass","Captures and logs":"pcap pcapng cap log evtx"};
+const CAT={};for(const[c,l]of Object.entries(CATS))for(const e of l.split(' '))CAT[e]=c;
+const catOf=e=>CAT[e]||(e.startsWith('.')?'Config':'Other');
+const SECRET=new Set('pem p12 pfx jks keystore kdbx ppk ovpn .env .netrc .npmrc .pgpass'.split(' '));
+const INSTALL=new Set('dmg pkg iso msi exe ova vmdk qcow2'.split(' '));
+const TABS=[['overview','Overview'],['projects','Projects'],['tree','Folders'],['types','File types'],['activity','Activity'],['attention','Attention']];
+const SEVL={high:'High',med:'Medium',low:'Low',info:'Info'},SEVO={high:0,med:1,low:2,info:3};
+let S=null,lens='overview',q='',metric='b',treeKey='.',treeSort='metric',projF='all',projSort=['last',-1],typeCat=null,typeExt=null,actMetric='n',recSort='m';
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtN=n=>Math.round(n||0).toLocaleString();
+function fmtB(b){b=b||0;if(b<1024)return Math.round(b)+' B';const u=['KB','MB','GB','TB'];let i=-1;do{b/=1024;i++}while(b>=1024&&i<3);return(b<10?b.toFixed(1):Math.round(b))+' '+u[i];}
+function ago(ts){if(!ts)return'-';const s=S.now-ts;if(s<3600)return Math.max(1,Math.round(s/60))+'m ago';if(s<DAY)return Math.round(s/3600)+'h ago';if(s<60*DAY)return Math.round(s/DAY)+'d ago';if(s<730*DAY)return Math.round(s/DAY/30.4)+'mo ago';return(s/DAY/365).toFixed(1)+'y ago';}
+const parentOf=k=>k==='.'?null:(k.lastIndexOf('/')<0?'.':k.slice(0,k.lastIndexOf('/')));
+const depthOf=k=>k==='.'?0:k.split('/').length;
+const nameOf=k=>k==='.'?S.rootName:k.slice(k.lastIndexOf('/')+1);
+const match=p=>!q||String(p).toLowerCase().includes(q);
+const within=(p,a)=>a==='.'?p!=='.':p.startsWith(a+'/');
+const bar=(v,mx)=>`<div style="background:var(--bg-neutral);border-radius:4px;height:8px"><div style="height:8px;border-radius:4px;background:#257de0;width:${mx?Math.max(1,Math.round(v/mx*100)):0}%"></div></div>`;
+const val=(o,m)=>m==='b'?fmtB(o.b):fmtN(o.n);
+const seg=(name,cur,opts)=>`<span style="display:inline-flex;gap:4px">${opts.map(([v,l])=>`<button data-${name}="${v}" style="font-size:12px;padding:4px 10px;${cur===v?'background:var(--fill-ghost-selected)':''}">${l}</button>`).join('')}</span>`;
+function host(u){u=String(u);const m=u.match(/^[\w.-]+@([^:\/]+):/)||u.match(/^\w[\w+.-]*:\/\/(?:[^@\/]+@)?([^\/:]+)/);return m?m[1]:u;}
+const hasVs=r=>!!(r.vs.settings||r.vs.recent||r.vs.wsfile||r.vs.refs.length);
+const kinds=r=>(r.g?1:0)+(r.o?1:0)+(hasVs(r)?1:0);
+function badges(f){if(!f)return'';return(f.g?'<span class="b bgit">Git</span>':'')+(f.o?'<span class="b bobs">Vault</span>':'')+(f.v?'<span class="b bvs">VS Code</span>':'');}
+function pathCell(p,out){if(out)return`<span style="color:var(--text-secondary)">${esc(p)}</span> <span class="b s-low">outside</span>`;if(S.T[p])return`<span class="go" data-go="${esc(p)}">${esc(p)}</span>`;const pa=parentOf(p);if(pa!==null&&S.T[pa])return`<span class="go" data-go="${esc(pa)}">${esc(p)}</span>`;return esc(p);}
+
+function prepare(d){
+ const f=d.folders||{};const kids={},T={};
+ const ensure=k=>{if(!f[k])f[k]={n:0,b:0,a:0,m:0,x:{}};if(!kids[k])kids[k]=new Set();};
+ ensure('.');
+ Object.keys(f).forEach(k=>{ensure(k);let c=k;while(c!=='.'){const p=parentOf(c);ensure(p);if(kids[p].has(c))break;kids[p].add(c);c=p;}});
+ Object.keys(f).forEach(k=>{const r=f[k];T[k]={n:r.n||0,b:r.b||0,m:r.m||0};});
+ Object.keys(T).sort((a,b)=>depthOf(b)-depthOf(a)).forEach(k=>{const p=parentOf(k);if(p===null)return;const t=T[k],P=T[p];P.n+=t.n;P.b+=t.b;if(t.m>P.m)P.m=t.m;});
+ let ext=d.ext;if(!ext){ext={};Object.values(f).forEach(r=>Object.entries(r.x||{}).forEach(([e,v])=>{const o=ext[e]=ext[e]||{n:0,b:0};o.n+=v[0];o.b+=v[1];}));}
+ const cache={};
+ const subExt=k=>{if(cache[k])return cache[k];const acc={},st=[k];while(st.length){const c=st.pop();Object.entries((f[c]&&f[c].x)||{}).forEach(([e,v])=>{const o=acc[e]=acc[e]||[0,0];o[0]+=v[0];o[1]+=v[1];});(kids[c]||[]).forEach(x=>st.push(x));}return cache[k]=acc;};
+ const rows={};
+ const row=(path,out)=>{const k=(out?'@':'')+path;return rows[k]=rows[k]||{path,outside:!!out,g:null,o:null,vs:{settings:null,recent:null,wsfile:null,refs:[]}};};
+ (d.git||[]).forEach(g=>row(g.path,g.outside).g=g);
+ (d.obsidian||[]).forEach(o=>row(o.path,o.outside).o=o);
+ (d.vscode||[]).forEach(v=>{const r=row(v.path,v.outside);
+  if(v.kind==='folder_settings')r.vs.settings=v;
+  else if(v.kind==='recent_folder')r.vs.recent=v;
+  else{const pv=r.vs.wsfile||{};r.isFile=true;r.vs.wsfile=Object.assign({},pv,v,{last_opened:Math.max(pv.last_opened||0,v.last_opened||0)||null,folders:(v.folders&&v.folders.length?v.folders:pv.folders)||[]});
+   (v.folders||[]).forEach(fo=>{if(!fo.path)return;const rr=row(fo.path,fo.outside);if(!rr.vs.refs.some(x=>x.ws===v.path))rr.vs.refs.push({ws:v.path,exists:fo.exists});});}});
+ const R=Object.values(rows);
+ R.forEach(r=>{r.last=Math.max(r.g&&r.g.last_activity||0,r.o&&r.o.last_opened||0,r.vs.settings&&r.vs.settings.last_opened||0,r.vs.recent&&r.vs.recent.last_opened||0,r.vs.wsfile&&r.vs.wsfile.last_opened||0,(!r.outside&&T[r.path]&&T[r.path].m)||0);});
+ const flags={},fl=k=>flags[k]=flags[k]||{};
+ R.forEach(r=>{if(r.outside)return;if(r.isFile){const p=parentOf(r.path);if(p!==null)fl(p).v=true;return;}if(r.g)fl(r.path).g=true;if(r.o&&r.o.exists!==false)fl(r.path).o=true;if(r.vs.settings||r.vs.recent||r.vs.refs.length)fl(r.path).v=true;});
+ const rm={};(d.recent||[]).forEach(r=>rm[r.p]=Object.assign({},r));
+ (d.spotlight||[]).forEach(s=>{const o=rm[s.p]=rm[s.p]||{p:s.p};o.u=s.u;o.l=s.l;});
+ const root=(d.meta&&d.meta.root)||'Documents';
+ S={d,f,T,kids,ext,rows:R,flags,subExt,recent:Object.values(rm),now:(d.meta&&d.meta.scanned_at)||Date.now()/1000,rootName:root.split(/[\\/]/).filter(Boolean).pop()||root};
+ S.F=findings();S.Fcount=S.F.filter(x=>x.sev!=='info').reduce((a,x)=>a+x.items.length,0);
+ return S;
+}
+
+function findings(){
+ const F=[],G=(S.d.git||[]).filter(g=>!g.outside),O=S.d.obsidian||[],m=S.d.meta||{};
+ const add=(sev,title,items,note)=>{if(items.length)F.push({sev,title,items,note});};
+ const repoOver=p=>G.filter(g=>g.path!==p&&within(p,g.path)).sort((a,b)=>b.path.length-a.path.length)[0];
+ if(m.git_status){
+  add('high','Uncommitted changes',G.filter(g=>g.dirty>0).map(g=>({p:g.path,t:g.dirty+' changed files on '+(g.branch||'?')})));
+  add('med','Unpushed commits',G.filter(g=>g.ahead>0).map(g=>({p:g.path,t:g.ahead+' ahead of '+(g.upstream||'upstream')})));
+  add('low','Branch has no upstream',G.filter(g=>g.dirty!=null&&!g.upstream&&Object.keys(g.remotes||{}).length).map(g=>({p:g.path,t:'branch '+(g.branch||'?')})));
+ }else F.push({sev:'info',title:'Git status not collected',items:[],note:'Run the scanner with --git-status to check for uncommitted and unpushed work.'});
+ add('high','Local-only repositories (no remote)',G.filter(g=>!Object.keys(g.remotes||{}).length).map(g=>({p:g.path,t:'branch '+(g.branch||'?')})));
+ add('med','Repository nested inside another repository',G.filter(g=>g.kind!=='submodule'&&repoOver(g.path)).map(g=>({p:g.path,t:'inside '+repoOver(g.path).path})));
+ const V=O.filter(o=>o.exists!==false);
+ add('high','Vaults with no detected backup',V.filter(o=>!o.sync&&!o.git_plugin&&(o.outside||!(G.some(g=>g.path===o.path)||repoOver(o.path)))).map(o=>({p:o.path,out:o.outside,t:'no Git, Obsidian Sync or obsidian-git'})),'Cloud sync such as iCloud or OneDrive is not detected, so check these by hand.');
+ add('med','Vault nested inside another vault',V.filter(o=>!o.outside&&V.some(v=>!v.outside&&v.path!==o.path&&within(o.path,v.path))).map(o=>({p:o.path,t:'nested vault'})));
+ add('low','Vaults listed in Obsidian but missing on disk',O.filter(o=>o.exists===false).map(o=>({p:o.path,out:o.outside,t:'stale entry in obsidian.json'})));
+ const seen=new Set();
+ add('med','Workspace files pointing at missing folders',(S.d.vscode||[]).filter(v=>v.folders&&v.folders.some(x=>x.exists===false)&&!seen.has(v.path)&&seen.add(v.path)).map(v=>({p:v.path,out:v.outside,t:v.folders.filter(x=>x.exists===false).map(x=>x.path).join(', ')})));
+ const sec=[],inst=[];
+ Object.entries(S.f).forEach(([k,r])=>{const x=r.x||{};const s=Object.keys(x).filter(e=>SECRET.has(e));if(s.length){const rp=G.find(g=>g.path===k)||repoOver(k);sec.push({p:k,t:s.map(e=>x[e][0]+' '+e).join(', ')+(rp?'; inside repo '+rp.path:'')});}
+  const i=Object.keys(x).filter(e=>INSTALL.has(e));if(i.length){const b=i.reduce((a,e)=>a+x[e][1],0);inst.push({p:k,b,t:fmtB(b)+' in '+i.map(e=>x[e][0]+' '+e).join(', ')});}});
+ add('med','Key, credential and certificate files',sec,'Check that these are meant to live here and are excluded from any repository they sit in.');
+ const cold=Object.keys(S.T).filter(k=>k!=='.'&&depthOf(k)<=3&&S.T[k].b>=GB&&S.now-S.T[k].m>365*DAY).sort((a,b)=>S.T[b].b-S.T[a].b),keep=[];
+ cold.forEach(k=>{if(!keep.some(a=>within(k,a)))keep.push(k);});
+ add('low','Large folders unchanged for over a year',keep.map(k=>({p:k,t:fmtB(S.T[k].b)+', last change '+ago(S.T[k].m)})));
+ add('low','Installers and disk images',inst.sort((a,b)=>b.b-a.b));
+ add('info','Folders the scanner could not read',(m.errors||[]).map(e=>({p:e.split(': ')[0],t:e.split(': ').slice(1).join(': ')})));
+ return F.sort((a,b)=>SEVO[a.sev]-SEVO[b.sev]);
+}
+
+function cats(){const c={};Object.entries(S.ext).forEach(([e,o])=>{const k=catOf(e);const x=c[k]=c[k]||{k,n:0,b:0,exts:0};x.n+=o.n;x.b+=o.b;x.exts++;});return Object.values(c).sort((a,b)=>b[metric]-a[metric]);}
+function projCount(k){let g=0,o=0,v=0;S.rows.forEach(r=>{if(r.outside||!(r.path===k||within(r.path,k)))return;if(r.g)g++;if(r.o&&r.o.exists!==false)o++;if(hasVs(r))v++;});const p=[];if(g)p.push(g+(g>1?' repos':' repo'));if(o)p.push(o+(o>1?' vaults':' vault'));if(v)p.push(v+' VS Code');return p.join(', ');}
+
+function vOverview(){
+ const m=S.d.meta||{},T=S.T['.'];
+ const nV=S.rows.filter(hasVs).length,nO=(S.d.obsidian||[]).filter(o=>o.exists!==false).length;
+ const cards=[['Files',fmtN(T.n)],['Folders',fmtN(m.dirs||Object.keys(S.T).length)],['Total size',fmtB(T.b)],['Git repos',fmtN((S.d.git||[]).length)],['Obsidian vaults',fmtN(nO)],['VS Code entries',fmtN(nV)]];
+ if(m.dataless)cards.push(['Cloud-only files',fmtN(m.dataless)]);
+ if(m.error_count)cards.push(['Unreadable folders',fmtN(m.error_count)]);
+ let h=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px">${cards.map(([l,v])=>`<div class="card"><div style="font-size:12px;color:var(--text-secondary)">${l}</div><div style="font-size:22px;font-weight:500">${v}</div></div>`).join('')}</div>`;
+ if(S.Fcount)h+=`<div style="margin-top:12px"><span class="b s-high">${S.Fcount}</span> <span class="go" data-lens="attention">items need attention</span></div>`;
+ const top=[...S.kids['.']].filter(match).map(k=>({k,t:S.T[k]})).sort((a,b)=>b.t[metric]-a.t[metric]);
+ const mx=top.length?top[0].t[metric]:0;
+ h+=`<div style="display:flex;justify-content:space-between;align-items:center;margin:1.25rem 0 6px"><h3 style="margin:0">Top-level folders</h3>${seg('metric',metric,[['b','Size'],['n','Files']])}</div>`;
+ h+='<table><colgroup><col style="width:30%"><col style="width:30%"><col style="width:14%"><col style="width:26%"></colgroup>'+top.map(r=>`<tr><td><span class="go" data-go="${esc(r.k)}">${esc(nameOf(r.k))}</span></td><td style="color:var(--text-secondary);font-size:12px">${projCount(r.k)}</td><td class="num">${val(r.t,metric)}</td><td>${bar(r.t[metric],mx)}</td></tr>`).join('')+'</table>';
+ const cs=cats().slice(0,8),cm=cs.length?cs[0][metric]:0;
+ h+=`<h3>File categories</h3><table><colgroup><col style="width:36%"><col style="width:16%"><col style="width:48%"></colgroup>`+cs.map(c=>`<tr data-cat="${esc(c.k)}" data-lens="types" style="cursor:pointer"><td>${esc(c.k)}</td><td class="num">${val(c,metric)}</td><td>${bar(c[metric],cm)}</td></tr>`).join('')+'</table>';
+ return h;
+}
+
+function detail(r){const p=[];
+ if(r.g){const g=r.g,rem=Object.values(g.remotes||{});p.push(esc(g.branch||'?')+(rem.length?' at '+esc(host(rem[0])):' (no remote)'));if(g.dirty)p.push(g.dirty+' changed');if(g.ahead)p.push(g.ahead+' ahead');if(g.behind)p.push(g.behind+' behind');if(g.kind&&g.kind!=='repo')p.push(esc(g.kind));}
+ if(r.o){const o=r.o;if(o.exists===false)p.push('vault missing on disk');else{const x=r.outside?null:S.subExt(r.path);p.push((x?fmtN((x.md||[0])[0])+' notes':'vault')+(o.sync?', Sync':'')+(o.git_plugin?', obsidian-git':''));if(!o.registered)p.push('not in Obsidian app list');}}
+ const v=r.vs;
+ if(v.wsfile){const fs=v.wsfile.folders||[],mi=fs.filter(x=>x.exists===false).length;p.push(fs.length+' folders'+(mi?', '+mi+' missing':''));}
+ if(v.settings)p.push('.vscode: '+esc((v.settings.files||[]).map(x=>x.replace(/\.json$/,'')).join(', ')));
+ if(v.recent)p.push('opened in '+esc(v.recent.editor||'VS Code'));
+ if(v.refs.length)p.push('in '+v.refs.map(x=>esc(x.ws.split('/').pop())).join(', ')+(v.refs.some(x=>x.exists===false)?' (missing)':''));
+ return p.join(' · ');}
+
+function vProjects(){
+ const fil={all:()=>true,git:r=>!!r.g,obs:r=>!!r.o,vs:hasVs,overlap:r=>kinds(r)>=2,outside:r=>r.outside};
+ const rs=S.rows.filter(fil[projF]).filter(r=>match(r.path));
+ const [sk,sd]=projSort;rs.sort((a,b)=>sk==='path'?sd*a.path.localeCompare(b.path):sd*(a.last-b.last));
+ const arrow=k=>projSort[0]===k?(projSort[1]<0?' ↓':' ↑'):'';
+ let h=`<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px">${seg('pf',projF,[['all','All'],['git','Git'],['obs','Obsidian'],['vs','VS Code'],['overlap','Overlaps'],['outside','Outside root']])}</div>`;
+ if(!rs.length)return h+'<p style="color:var(--text-secondary)">No projects match this lens.</p>';
+ h+=`<table><colgroup><col style="width:38%"><col style="width:20%"><col style="width:28%"><col style="width:14%"></colgroup><tr><th data-psort="path" style="cursor:pointer">Path${arrow('path')}</th><th>Kind</th><th>Detail</th><th data-psort="last" style="cursor:pointer">Last activity${arrow('last')}</th></tr>`;
+ h+=rs.map(r=>{const fv=r.isFile?{v:true}:{g:!!r.g,o:!!(r.o&&r.o.exists!==false),v:hasVs(r)};const d=detail(r);return`<tr><td title="${esc(r.path)}">${pathCell(r.path,r.outside)}</td><td>${badges(fv)}${r.isFile?'<span style="font-size:11px;color:var(--text-secondary)">file</span>':''}</td><td title="${d.replace(/<[^>]*>/g,'')}" style="color:var(--text-secondary);font-size:12px">${d}</td><td style="color:var(--text-secondary)">${ago(r.last)}</td></tr>`;}).join('')+'</table>';
+ return h;
+}
+
+function vTree(){
+ if(!S.T[treeKey])treeKey='.';
+ const k=treeKey,t=S.T[k],parts=k==='.'?[]:k.split('/');
+ let cr=`<span class="go" data-go=".">${esc(S.rootName)}</span>`;
+ parts.forEach((p,i)=>{const key=parts.slice(0,i+1).join('/');cr+=' <span style="color:var(--text-muted)">/</span> '+(i===parts.length-1?esc(p):`<span class="go" data-go="${esc(key)}">${esc(p)}</span>`);});
+ const ch=[...S.kids[k]].filter(match).map(c=>({c,t:S.T[c]}));
+ const so={metric:(a,b)=>b.t[metric]-a.t[metric],m:(a,b)=>b.t.m-a.t.m,name:(a,b)=>nameOf(a.c).localeCompare(nameOf(b.c))};
+ ch.sort(so[treeSort]||so.metric);
+ const fd=S.f[k];let mx=0;ch.forEach(r=>{if(r.t[metric]>mx)mx=r.t[metric];});if(fd&&fd[metric]>mx)mx=fd[metric];
+ let h=`<div style="margin-bottom:8px">${cr}</div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px"><div>${badges(S.flags[k])}<span style="color:var(--text-secondary)">${fmtN(t.n)} files, ${fmtB(t.b)}, modified ${ago(t.m)}</span></div><div style="display:flex;gap:8px;align-items:center">${seg('metric',metric,[['b','Size'],['n','Files']])}<select id="tsort" style="font-size:12px">${[['metric','Largest'],['m','Recently modified'],['name','Name']].map(([v,l])=>`<option value="${v}" ${treeSort===v?'selected':''}>${l}</option>`).join('')}</select></div></div>`;
+ h+=`<table><colgroup><col style="width:36%"><col style="width:22%"><col style="width:13%"><col style="width:15%"><col style="width:14%"></colgroup><tr><th>Name</th><th>Type</th><th class="num">${metric==='b'?'Size':'Files'}</th><th></th><th>Modified</th></tr>`;
+ h+=ch.map(r=>`<tr><td title="${esc(r.c)}"><span class="go" data-go="${esc(r.c)}">${esc(nameOf(r.c))}/</span></td><td>${badges(S.flags[r.c])}</td><td class="num">${val(r.t,metric)}</td><td>${bar(r.t[metric],mx)}</td><td style="color:var(--text-secondary)">${ago(r.t.m)}</td></tr>`).join('');
+ if(fd&&fd.n)h+=`<tr><td style="color:var(--text-secondary)">Files directly here</td><td></td><td class="num">${val(fd,metric)}</td><td>${bar(fd[metric],mx)}</td><td style="color:var(--text-secondary)">${ago(fd.m)}</td></tr>`;
+ h+='</table>';
+ const xi=metric==='b'?1:0,xs=Object.entries(S.subExt(k)).sort((a,b)=>b[1][xi]-a[1][xi]).slice(0,12),xm=xs.length?xs[0][1][xi]:0;
+ h+=`<h3>File types in this folder</h3><table><colgroup><col style="width:22%"><col style="width:32%"><col style="width:16%"><col style="width:30%"></colgroup>`+xs.map(([e,v])=>`<tr><td>${esc(e)}</td><td style="color:var(--text-secondary)">${esc(catOf(e))}</td><td class="num">${xi?fmtB(v[1]):fmtN(v[0])}</td><td>${bar(v[xi],xm)}</td></tr>`).join('')+'</table>';
+ return h;
+}
+
+function vTypes(){
+ const cs=cats(),mx=cs.length?cs[0][metric]:0;
+ let h=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px"><span style="color:var(--text-secondary)">${typeCat?'Filtered to '+esc(typeCat)+'. Select it again to clear.':'Select a category to filter the extensions.'}</span>${seg('metric',metric,[['b','Size'],['n','Files']])}</div>`;
+ h+='<table><colgroup><col style="width:34%"><col style="width:14%"><col style="width:14%"><col style="width:38%"></colgroup>'+cs.map(c=>`<tr data-cat="${esc(c.k)}" style="cursor:pointer;${typeCat===c.k?'background:var(--fill-ghost-selected)':''}"><td>${esc(c.k)}</td><td class="num" style="color:var(--text-secondary)">${c.exts} ext</td><td class="num">${val(c,metric)}</td><td>${bar(c[metric],mx)}</td></tr>`).join('')+'</table>';
+ if(typeExt){const xi=metric==='b'?1:0;const tf=Object.entries(S.f).filter(([k,r])=>r.x&&r.x[typeExt]).map(([k,r])=>({k,v:r.x[typeExt]})).sort((a,b)=>b.v[xi]-a.v[xi]).slice(0,12);
+  h+=`<h3>Where .${esc(typeExt)} files live</h3><table><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup>`+tf.map(r=>`<tr><td title="${esc(r.k)}">${pathCell(r.k,false)}</td><td class="num">${fmtN(r.v[0])}</td><td class="num">${fmtB(r.v[1])}</td></tr>`).join('')+'</table>';}
+ const ex=Object.entries(S.ext).filter(([e])=>(!typeCat||catOf(e)===typeCat)&&match(e)).sort((a,b)=>b[1][metric]-a[1][metric]).slice(0,60);
+ h+=`<h3>Extensions</h3><table><colgroup><col style="width:18%"><col style="width:26%"><col style="width:12%"><col style="width:14%"><col style="width:13%"><col style="width:17%"></colgroup><tr><th>Ext</th><th>Category</th><th class="num">Files</th><th class="num">Size</th><th class="num">Changed 30d</th><th>Last modified</th></tr>`+ex.map(([e,o])=>`<tr data-ext="${esc(e)}" style="cursor:pointer;${typeExt===e?'background:var(--fill-ghost-selected)':''}"><td>${esc(e)}</td><td style="color:var(--text-secondary)">${esc(catOf(e))}</td><td class="num">${fmtN(o.n)}</td><td class="num">${fmtB(o.b)}</td><td class="num">${o.m30!=null&&o.n?Math.round(o.m30/o.n*100)+'%':'-'}</td><td style="color:var(--text-secondary)">${ago(o.ml)}</td></tr>`).join('')+'</table>';
+ return h;
+}
+
+function hist(n,b,labels){const arr=actMetric==='n'?n:b;let mx=0;arr.forEach(v=>{if(v>mx)mx=v;});return labels.map((l,i)=>`<div style="display:grid;grid-template-columns:56px minmax(0,1fr) 80px;gap:8px;align-items:center;margin-bottom:4px"><span style="color:var(--text-secondary);font-size:12px">${esc(l)}</span>${bar(arr[i],mx)}<span class="num" style="font-size:12px">${actMetric==='n'?fmtN(arr[i]):fmtB(arr[i])}</span></div>`).join('');}
+const RS={m:r=>r.m||0,l:r=>r.l||0,u:r=>r.u||0,s:r=>r.s||0};
+function vActivity(){
+ const B=(S.d.meta||{}).buckets;let h='';
+ if(B)h+=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="color:var(--text-secondary)">Files by age of last change</span>${seg('am',actMetric,[['n','Files'],['b','Size']])}</div>${hist(B.mtime_n,B.mtime_b,B.labels)}`;
+ const sp=(S.d.spotlight||[]).length>0;
+ if(!sp&&(recSort==='l'||recSort==='u'))recSort='m';
+ const rs=S.recent.filter(r=>match(r.p)).sort((a,b)=>RS[recSort](b)-RS[recSort](a)).slice(0,80);
+ const th=(l,k,c)=>`<th data-rsort="${k}" class="${c||''}" style="cursor:pointer">${l}${recSort===k?' ↓':''}</th>`;
+ const cols=sp?[30,24,11,12,13,10]:[36,30,16,18];
+ h+=`<h3>Recent files</h3><table><colgroup>${cols.map(w=>`<col style="width:${w}%">`).join('')}</colgroup><tr><th>File</th><th>Folder</th>${th('Size','s','num')}${th('Modified','m')}${sp?th('Opened','l')+th('Opens','u','num'):''}</tr>`;
+ h+=rs.map(r=>{const pa=parentOf(r.p)||'.';return`<tr><td title="${esc(r.p)}">${esc(r.p.split('/').pop())}</td><td title="${esc(pa)}">${pathCell(pa,false)}</td><td class="num">${r.s!=null?fmtB(r.s):'-'}</td><td style="color:var(--text-secondary)">${ago(r.m)}</td>${sp?`<td style="color:var(--text-secondary)">${ago(r.l)}</td><td class="num">${r.u!=null?fmtN(r.u):'-'}</td>`:''}</tr>`;}).join('')+'</table>';
+ const cold=Object.keys(S.T).filter(k=>k!=='.'&&depthOf(k)<=3&&S.T[k].b>=500*MB&&S.now-S.T[k].m>365*DAY).sort((a,b)=>S.T[b].b-S.T[a].b),keep=[];
+ cold.forEach(k=>{if(!keep.some(a=>within(k,a)))keep.push(k);});
+ const ks=keep.filter(match),cm=ks.length?S.T[ks[0]].b:0;
+ h+=`<h3>Cold weight</h3><div style="color:var(--text-secondary);font-size:12px;margin-bottom:4px">Folders over 500 MB with no change in a year</div>`;
+ h+=ks.length?'<table><colgroup><col style="width:44%"><col style="width:14%"><col style="width:24%"><col style="width:18%"></colgroup>'+ks.map(k=>`<tr><td title="${esc(k)}">${pathCell(k,false)}</td><td class="num">${fmtB(S.T[k].b)}</td><td>${bar(S.T[k].b,cm)}</td><td style="color:var(--text-secondary)">${ago(S.T[k].m)}</td></tr>`).join('')+'</table>':'<p style="color:var(--text-secondary)">None found.</p>';
+ return h;
+}
+
+function vAttention(){
+ if(!S.F.length)return'<p style="color:var(--text-secondary)">Nothing flagged.</p>';
+ return S.F.map(f=>{const it=f.items.filter(i=>match(i.p));return`<details style="border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 12px;margin-bottom:8px" ${f.sev==='high'?'open':''}><summary style="cursor:pointer"><span class="b s-${f.sev}">${SEVL[f.sev]}</span> ${esc(f.title)} <span style="color:var(--text-secondary)">${f.items.length||''}</span></summary>${f.note?`<div style="color:var(--text-secondary);font-size:12px;margin:6px 0">${esc(f.note)}</div>`:''}${it.length?'<table><colgroup><col style="width:55%"><col style="width:45%"></colgroup>'+it.map(i=>`<tr><td title="${esc(i.p)}">${pathCell(i.p,i.out)}</td><td title="${esc(i.t)}" style="color:var(--text-secondary)">${esc(i.t)}</td></tr>`).join('')+'</table>':''}</details>`;}).join('');
+}
+
+const VIEWS={overview:vOverview,projects:vProjects,tree:vTree,types:vTypes,activity:vActivity,attention:vAttention};
+function render(){if(!S)return;
+ $('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="tab ${lens===k?'on':''}" data-tab="${k}">${l}${k==='attention'&&S.Fcount?' ('+S.Fcount+')':''}</button>`).join('');
+ $('#view').innerHTML=VIEWS[lens]();}
+function load(obj,label){
+ try{if(!obj||typeof obj!=='object'||!obj.folders||!obj.meta)throw new Error('missing folders or meta');
+  prepare(obj);treeKey='.';typeCat=null;typeExt=null;$('#err').textContent='';
+  const m=obj.meta;
+  $('#src').textContent=label==='sample'?'Showing sample data. Run the scanner with --js docscan.js next to this page, or load docscan.json.':`${m.root}, scanned ${new Date(m.scanned_at*1000).toLocaleString()} on ${m.host||'unknown host'}`+(m.git_status?', with git status':'')+(m.spotlight?', with Spotlight':'');
+  render();
+ }catch(e){$('#err').textContent="That doesn't look like a docscan export ("+e.message+").";}
+}
+function loadText(t,name){let o;try{o=JSON.parse(t);}catch(e){$('#err').textContent="That file isn't valid JSON.";return;}load(o,name);}
+
+function makeSample(){
+ const now=Math.floor(Date.now()/1000),d=x=>now-Math.round(x*DAY);
+ const spec=[['.',60,{pdf:[4,3.1*MB],docx:[2,0.6*MB],png:[3,2.2*MB]}],['ON2IT',3,{xlsx:[1,0.2*MB],'code-workspace':[1,600]}],['ON2IT/Training',9,{md:[2,12e3]}],['ON2IT/Training/AUXO-Onboarding',0.3,{md:[6,40e3],yml:[2,3e3],'.gitignore':[1,200]}],['ON2IT/Training/AUXO-Onboarding/modules',0.5,{md:[38,410e3],png:[54,38*MB]}],['ON2IT/Training/AUXO-Onboarding/assets',6,{png:[120,96*MB],svg:[40,3*MB],mp4:[6,820*MB]}],['ON2IT/Training/ZeroTrust-Course',1.5,{md:[4,20e3],canvas:[3,90e3]}],['ON2IT/Training/ZeroTrust-Course/Lessons',2,{md:[64,780e3]}],['ON2IT/Training/ZeroTrust-Course/Attachments',12,{png:[88,140*MB],pdf:[12,44*MB]}],['ON2IT/Training/Recordings',400,{mp4:[22,18.4*GB],mov:[5,6.1*GB]}],['ON2IT/Docs-Site',4,{md:[3,15e3],yml:[3,6e3],json:[2,400e3],js:[5,60e3]}],['ON2IT/Docs-Site/content',5,{md:[142,1.9*MB],png:[60,30*MB]}],['ON2IT/Docs-Site/static',45,{css:[6,90e3],svg:[22,1.1*MB]}],['ON2IT/Labs',15,{}],['ON2IT/Labs/pcap-samples',180,{pcapng:[31,2.3*GB],txt:[4,20e3]}],['ON2IT/Labs/lab-certs',200,{pem:[9,60e3],p12:[2,14e3],crt:[5,30e3]}],['ON2IT/Labs/ztmcp-scripts',0.1,{py:[18,210e3],sh:[6,20e3],'.env':[1,600],toml:[1,2e3]}],['ON2IT/Labs/ztmcp-scripts/vendor-tool',60,{go:[40,500e3],md:[2,10e3]}],['ON2IT/Customer-Decks',10,{pptx:[23,610*MB],key:[6,240*MB],pdf:[19,190*MB]}],['Obsidian',30,{}],['Obsidian/Second Brain',0.05,{md:[12,60e3]}],['Obsidian/Second Brain/Daily',0.05,{md:[410,1.6*MB]}],['Obsidian/Second Brain/Projects',2,{md:[96,880e3],pdf:[14,38*MB],png:[40,52*MB]}],['Obsidian/Second Brain/Projects/Old Vault',700,{md:[55,300e3]}],['Obsidian/Work Vault',0.6,{md:[230,2.4*MB],png:[70,60*MB]}],['Code',30,{}],['Code/dotfiles',12,{sh:[14,40e3],'.zshrc':[1,6e3],lua:[9,30e3]}],['Code/homelab-ansible',25,{yml:[48,120e3],j2:[22,40e3],py:[3,9e3]}],['Code/homelab-ansible/roles',26,{yml:[120,300e3]}],['Personal',40,{pdf:[11,22*MB]}],['Personal/Taxes',120,{pdf:[48,96*MB],xlsx:[7,2*MB]}],['Personal/Photos-export',900,{heic:[1840,4.2*GB],jpg:[600,1.5*GB],mov:[120,7.8*GB]}],['Downloads-old',800,{dmg:[14,9.6*GB],pkg:[6,1.2*GB],zip:[23,3.4*GB],iso:[2,8.9*GB]}],['Archive-2019',2200,{zip:[12,1.9*GB],docx:[140,310*MB],pdf:[90,420*MB]}]];
+ const L=["<1d","1-7d","7-30d","30-90d","90d-1y","1-3y",">3y"],bk={labels:L,mtime_n:Array(7).fill(0),mtime_b:Array(7).fill(0)};
+ const bi=x=>{const i=[1,7,30,90,365,1095].findIndex(e=>x<e);return i<0?6:i;};
+ const put=(i,n,b)=>{const a=Math.round(n*0.65),c=Math.round(b*0.65);bk.mtime_n[i]+=a;bk.mtime_b[i]+=c;const j=Math.min(6,i+1);bk.mtime_n[j]+=n-a;bk.mtime_b[j]+=b-c;};
+ const folders={},ext={};let files=0,bytes=0;
+ spec.forEach(([p,md,x])=>{let n=0,b=0;Object.entries(x).forEach(([e,[c,s]])=>{s=Math.round(s);n+=c;b+=s;x[e]=[c,s];const o=ext[e]=ext[e]||{n:0,b:0,m30:0,ml:0};o.n+=c;o.b+=s;if(md<30)o.m30+=c;o.ml=Math.max(o.ml,d(md));});folders[p]={n,b,a:n?now:0,m:n?d(md):0,x};files+=n;bytes+=b;put(bi(md),n,b);});
+ const git=[{path:'ON2IT/Training/AUXO-Onboarding',branch:'main',remotes:{origin:'git@gitlab.example.net:training/auxo-onboarding.git'},last_activity:d(0.3),dirty:3,ahead:0,behind:1,upstream:'origin/main'},{path:'ON2IT/Training/ZeroTrust-Course',branch:'draft/module-7',remotes:{origin:'git@gitlab.example.net:training/zero-trust-course.git'},last_activity:d(1.5),dirty:0,ahead:4,behind:0,upstream:'origin/draft/module-7'},{path:'ON2IT/Docs-Site',branch:'main',remotes:{origin:'https://gitlab.example.net/docs/site.git'},last_activity:d(4),dirty:0,ahead:0,behind:0,upstream:'origin/main'},{path:'ON2IT/Labs/ztmcp-scripts',branch:'feature/gateway-tests',remotes:{origin:'git@gitlab.example.net:you/ztmcp-scripts.git'},last_activity:d(0.1),dirty:7,ahead:0,behind:0,upstream:null},{path:'ON2IT/Labs/ztmcp-scripts/vendor-tool',branch:'main',remotes:{origin:'https://github.com/example/vendor-tool.git'},last_activity:d(60),dirty:0,ahead:0,behind:0,upstream:'origin/main'},{path:'Code/dotfiles',branch:'main',remotes:{},last_activity:d(12),dirty:2,ahead:0,behind:0,upstream:null},{path:'Code/homelab-ansible',branch:'main',remotes:{origin:'git@github.com:you/homelab-ansible.git'},last_activity:d(25),dirty:0,ahead:0,behind:0,upstream:'origin/main'}].map(g=>Object.assign({outside:false,kind:'repo'},g));
+ const ob=(path,o)=>Object.assign({path,outside:false,exists:true,on_disk:true,registered:true,last_opened:null,plugins:[],sync:false,git_plugin:false},o);
+ const obsidian=[ob('ON2IT/Training/ZeroTrust-Course',{last_opened:d(1),plugins:['dataview']}),ob('Obsidian/Second Brain',{last_opened:d(0.05),plugins:['dataview','templater-obsidian','calendar']}),ob('Obsidian/Second Brain/Projects/Old Vault',{registered:false}),ob('Obsidian/Work Vault',{last_opened:d(0.5),plugins:['obsidian-git','dataview'],git_plugin:true}),ob('Obsidian/Scratch',{exists:false,on_disk:false,last_opened:d(240)})];
+ const wf=[{path:'ON2IT/Docs-Site',outside:false,exists:true},{path:'ON2IT/Training/AUXO-Onboarding',outside:false,exists:true},{path:'ON2IT/Old-Portal',outside:false,exists:false}];
+ const vscode=[{path:'ON2IT/Training/AUXO-Onboarding',kind:'folder_settings',files:['extensions.json','settings.json'],last_opened:d(30)},{path:'ON2IT/Labs/ztmcp-scripts',kind:'folder_settings',files:['launch.json','settings.json'],last_opened:d(5)},{path:'ON2IT/Labs/ztmcp-scripts',kind:'recent_folder',editor:'Code',last_opened:d(0.1)},{path:'Code/homelab-ansible',kind:'recent_folder',editor:'Code',last_opened:d(25)},{path:'ON2IT/on2it-content.code-workspace',kind:'workspace_file',last_opened:null,folders:wf},{path:'ON2IT/on2it-content.code-workspace',kind:'recent_workspace',editor:'Code',last_opened:d(3),folders:wf}].map(v=>Object.assign({outside:false},v));
+ const recent=[['Obsidian/Second Brain/Daily/2026-12-04.md',3e3,0.02],['ON2IT/Labs/ztmcp-scripts/test_gateway.py',14e3,0.1],['ON2IT/Training/AUXO-Onboarding/modules/05-protect-surfaces.md',22e3,0.3],['ON2IT/Training/AUXO-Onboarding/modules/06-measures.md',18e3,0.5],['Obsidian/Work Vault/Meetings/2026-12-03 sync.md',4e3,0.6],['ON2IT/Training/ZeroTrust-Course/Lessons/07-transaction-flows.md',31e3,1.5],['ON2IT/Docs-Site/content/install/gateway.md',12e3,4],['ON2IT/Customer-Decks/ZT-workshop-2026.pptx',48*MB,10],['Personal/Taxes/2025-return.pdf',3*MB,120],['ON2IT/Labs/lab-certs/lab-ca.pem',2e3,200]].map(([p,s,m])=>({p,s:Math.round(s),a:now,m:d(m)}));
+ const spotlight=[{p:'ON2IT/Customer-Decks/ZT-workshop-2026.pptx',u:41,l:d(7)},{p:'Personal/Taxes/2025-return.pdf',u:6,l:d(60)},{p:'ON2IT/Training/Recordings/auxo-module-3.mp4',u:3,l:d(410)}];
+ return{schema:'docscan/1',meta:{root:'/Users/you/Documents',scanned_at:now,host:'sample',platform:'darwin',files,dirs:spec.length,bytes,dataless:0,symlinks:4,error_count:0,errors:[],git_status:true,spotlight:true,folder_depth:10,buckets:bk},folders,ext,git,obsidian,vscode,recent,spotlight};
+}
+
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){lens=b.dataset.tab;render();}});
+$('#view').addEventListener('click',e=>{const el=e.target.closest('[data-go],[data-lens],[data-metric],[data-pf],[data-psort],[data-cat],[data-ext],[data-am],[data-rsort]');if(!el)return;const ds=el.dataset;
+ if(ds.go!==undefined){treeKey=ds.go;lens='tree';q='';$('#q').value='';}
+ else if(ds.cat){typeCat=(typeCat===ds.cat&&!ds.lens)?null:ds.cat;typeExt=null;if(ds.lens)lens=ds.lens;}
+ else if(ds.lens)lens=ds.lens;
+ else if(ds.metric)metric=ds.metric;
+ else if(ds.pf)projF=ds.pf;
+ else if(ds.psort)projSort=[ds.psort,projSort[0]===ds.psort?-projSort[1]:-1];
+ else if(ds.ext)typeExt=typeExt===ds.ext?null:ds.ext;
+ else if(ds.am)actMetric=ds.am;
+ else if(ds.rsort)recSort=ds.rsort;
+ render();});
+$('#view').addEventListener('change',e=>{if(e.target.id==='tsort'){treeSort=e.target.value;render();}});
+$('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();if(S)$('#view').innerHTML=VIEWS[lens]();});
+$('#pick').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(t=>loadText(t,f.name));e.target.value='';});
+$('#sample').addEventListener('click',()=>load(makeSample(),'sample'));
+$('#paste').addEventListener('input',()=>{$('#err').textContent='';});
+$('#pasteGo').addEventListener('click',()=>{const t=$('#paste').value.trim();if(!t){$('#err').textContent='Paste the contents of docscan.json first.';return;}loadText(t,'pasted');});
+const dl=$('#dl');dl.addEventListener('dragover',e=>e.preventDefault());dl.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)f.text().then(t=>loadText(t,f.name));});
+if(window.DOCSCAN_DATA)load(window.DOCSCAN_DATA,'file');else load(makeSample(),'sample');
+</script>
+</body>
+</html>

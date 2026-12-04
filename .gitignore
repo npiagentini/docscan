@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+
+# scanner output: lists local file paths
+docscan.json
+docscan.js
